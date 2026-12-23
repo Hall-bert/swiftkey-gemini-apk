@@ -18,7 +18,12 @@ object GeminiClient {
         PRO("Riscrivi il testo in modo chiaro, formale e professionale nella stessa lingua. Restituisci solo il testo riscritto, senza spiegazioni."),
         BETTER("Riscrivi il testo rendendolo più naturale, scorrevole, chiaro ed efficace, evitando ripetizioni e frasi goffe, nella stessa lingua. Non limitarti a copiare l'originale: miglioralo davvero mantenendo il senso. Restituisci solo il testo riscritto."),
         SHORTER("Rendi il testo più breve e diretto mantenendo i concetti chiave e la stessa lingua. Restituisci solo il testo riscritto."),
-        POLITE("Riscrivi con tono gentile, educato e collaborativo nella stessa lingua. Restituisci solo il testo riscritto.")
+        POLITE("Riscrivi con tono gentile, educato e collaborativo nella stessa lingua. Restituisci solo il testo riscritto."),
+        SUMMARY("Riassumi il testo in modo essenziale e leggibile nella stessa lingua. Restituisci solo il riassunto."),
+        EXPAND("Espandi il testo aggiungendo dettagli utili e contesto coerente nella stessa lingua. Restituisci solo il testo."),
+        BULLETS("Converti il testo in un elenco puntato sintetico e chiaro nella stessa lingua. Restituisci solo l'elenco."),
+        TRANSLATE_EN("Traduci il testo in inglese naturale e idiomatico. Restituisci solo la traduzione."),
+        TRANSLATE_IT("Traduci il testo in italiano naturale e scorrevole. Restituisci solo la traduzione.")
     }
 
     suspend fun rewrite(

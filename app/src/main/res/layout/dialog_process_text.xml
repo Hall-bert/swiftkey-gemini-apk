@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:padding="16dp">
@@ -9,95 +10,136 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Gemini Rewrite"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="12dp" />
+
         <com.google.android.material.chip.ChipGroup
             android:id="@+id/chipGroupActions"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="10dp"
-            app:singleLine="false"
             app:singleSelection="true"
-            xmlns:app="http://schemas.android.com/apk/res-auto">
+            android:layout_marginBottom="12dp">
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipFix"
                 style="@style/Widget.Material3.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/action_fix" />
+                android:text="Correggi" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipPro"
                 style="@style/Widget.Material3.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/action_pro" />
+                android:text="Professionale" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipBetter"
                 style="@style/Widget.Material3.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/action_better" />
+                android:text="Scrivi meglio" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipShorter"
                 style="@style/Widget.Material3.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/action_shorter" />
+                android:text="Più corto" />
 
             <com.google.android.material.chip.Chip
                 android:id="@+id/chipPolite"
                 style="@style/Widget.Material3.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/action_polite" />
+                android:text="Gentile" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipSummary"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Riassumi" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipExpand"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Espandi" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipBullets"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Elenco" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipTranslateEn"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="EN" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipTranslateIt"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="IT" />
         </com.google.android.material.chip.ChipGroup>
+
+        <EditText
+            android:id="@+id/etResult"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minLines="3"
+            android:gravity="top|start"
+            android:inputType="textMultiLine" />
 
         <ProgressBar
             android:id="@+id/progress"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
+            android:layout_marginTop="8dp"
             android:visibility="gone" />
-
-        <EditText
-            android:id="@+id/etResult"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="top|start"
-            android:inputType="textMultiLine"
-            android:minLines="4"
-            android:padding="10dp" />
 
         <TextView
             android:id="@+id/tvHint"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="8dp"
             android:textSize="12sp"
             android:visibility="gone" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:orientation="horizontal"
             android:gravity="end"
-            android:orientation="horizontal">
+            android:layout_marginTop="12dp">
 
             <Button
                 android:id="@+id/btnCopy"
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/btn_copy" />
+                android:text="Copia"
+                android:layout_marginEnd="8dp" />
 
             <Button
                 android:id="@+id/btnReplace"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="@string/btn_replace" />
+                android:text="Sostituisci" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

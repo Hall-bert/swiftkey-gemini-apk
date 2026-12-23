@@ -22,7 +22,7 @@ class ProcessTextActivity : AppCompatActivity() {
 
     private val scope = CoroutineScope(Dispatchers.Main + Job())
     private var sourceText: String = ""
-    private var isReadOnly: Boolean = true
+    private var isReadOnly: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,7 +39,7 @@ class ProcessTextActivity : AppCompatActivity() {
         val btnReplace = findViewById<Button>(R.id.btnReplace)
 
         etResult.setText(sourceText)
-        btnReplace.isEnabled = !isReadOnly
+        btnReplace.isEnabled = true
         if (isReadOnly) {
             tvHint.visibility = View.VISIBLE
             tvHint.text = getString(R.string.readonly_note)
@@ -52,7 +52,7 @@ class ProcessTextActivity : AppCompatActivity() {
                 tvHint.text = getString(R.string.key_missing)
                 return
             }
-            val textToRewrite = etResult.text?.toString()?.takeIf { it.isNotBlank() } ?: sourceText
+            val textToRewrite = sourceText.ifBlank { etResult.text?.toString().orEmpty() }
             if (textToRewrite.isBlank()) return
 
             progress.visibility = View.VISIBLE
@@ -65,11 +65,12 @@ class ProcessTextActivity : AppCompatActivity() {
                 val res = GeminiClient.rewrite(apiKey, prefs.model, mode, textToRewrite)
                 progress.visibility = View.GONE
                 btnCopy.isEnabled = true
-                btnReplace.isEnabled = !isReadOnly
+                btnReplace.isEnabled = true
 
                 res.onSuccess { rewritten ->
                     etResult.setText(rewritten)
-                    tvHint.visibility = View.GONE
+                    tvHint.visibility = if (isReadOnly) View.VISIBLE else View.GONE
+                    if (isReadOnly) tvHint.text = getString(R.string.readonly_note)
                 }.onFailure { err ->
                     tvHint.visibility = View.VISIBLE
                     val name = err::class.simpleName ?: "Errore"
@@ -83,7 +84,12 @@ class ProcessTextActivity : AppCompatActivity() {
             R.id.chipPro to GeminiClient.Mode.PRO,
             R.id.chipBetter to GeminiClient.Mode.BETTER,
             R.id.chipShorter to GeminiClient.Mode.SHORTER,
-            R.id.chipPolite to GeminiClient.Mode.POLITE
+            R.id.chipPolite to GeminiClient.Mode.POLITE,
+            R.id.chipSummary to GeminiClient.Mode.SUMMARY,
+            R.id.chipExpand to GeminiClient.Mode.EXPAND,
+            R.id.chipBullets to GeminiClient.Mode.BULLETS,
+            R.id.chipTranslateEn to GeminiClient.Mode.TRANSLATE_EN,
+            R.id.chipTranslateIt to GeminiClient.Mode.TRANSLATE_IT
         )
 
         chipModes.forEach { (id, mode) ->
@@ -109,12 +115,10 @@ class ProcessTextActivity : AppCompatActivity() {
             cm.setPrimaryClip(ClipData.newPlainText("Gemini Rewrite", text))
 
             if (!isReadOnly) {
-                val out = Intent().apply {
-                    putExtra(Intent.EXTRA_PROCESS_TEXT, text)
-                }
+                val out = Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, text)
                 setResult(RESULT_OK, out)
             } else {
-                Toast.makeText(this, "Campo protetto: testo copiato negli appunti", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "App in sola lettura: copiato negli appunti", Toast.LENGTH_SHORT).show()
             }
             finish()
         }
