@@ -5,7 +5,7 @@
     <string name="model_hint">Modello (default: gemini-2.5-flash)</string>
     <string name="save_key">Salva localmente</string>
     <string name="key_saved">Chiave salvata in locale sul dispositivo.</string>
-    <string name="key_missing">Inserisci prima la chiave API nell'app Gemini Rewrite.</string>
+    <string name="key_missing">Inserisci prima la chiave API nell\'app Gemini Rewrite.</string>
     <string name="action_fix">Correggi</string>
     <string name="action_pro">Professionale</string>
     <string name="action_better">Scrivi meglio</string>
