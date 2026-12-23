@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.SwiftKeyGemini" parent="Theme.Material3.DayNight.NoActionBar" />
+
+    <style name="Theme.SwiftKeyGemini.Dialog" parent="Theme.Material3.DayNight.Dialog">
+        <item name="android:windowMinWidthMajor">90%</item>
+        <item name="android:windowMinWidthMinor">90%</item>
+    </style>
+</resources>
