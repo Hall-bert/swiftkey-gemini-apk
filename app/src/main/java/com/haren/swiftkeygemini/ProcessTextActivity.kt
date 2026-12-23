@@ -28,8 +28,14 @@ class ProcessTextActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.dialog_process_text)
 
-        sourceText = intent?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString().orEmpty()
-        isReadOnly = intent?.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false) ?: false
+        val processText = intent?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+        val sharedText = intent?.getStringExtra(Intent.EXTRA_TEXT)
+        sourceText = (processText ?: sharedText).orEmpty()
+        isReadOnly = if (processText != null) {
+            intent?.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false) ?: false
+        } else {
+            true
+        }
 
         val prefs = SecurePrefs(this)
         val progress = findViewById<ProgressBar>(R.id.progress)
