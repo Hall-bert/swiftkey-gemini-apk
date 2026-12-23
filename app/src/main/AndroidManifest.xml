@@ -20,9 +20,9 @@
 
         <activity
             android:name=".ProcessTextActivity"
+            android:label="Gemini Rewrite"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:taskAffinity=""
             android:theme="@style/Theme.SwiftKeyGemini.Dialog">
             <intent-filter>
                 <action android:name="android.intent.action.PROCESS_TEXT" />
