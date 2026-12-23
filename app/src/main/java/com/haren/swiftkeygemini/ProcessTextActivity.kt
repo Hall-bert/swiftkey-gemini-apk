@@ -23,18 +23,20 @@ class ProcessTextActivity : AppCompatActivity() {
     private val scope = CoroutineScope(Dispatchers.Main + Job())
     private var sourceText: String = ""
     private var isReadOnly: Boolean = false
+    private var fromA11y: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.dialog_process_text)
 
+        fromA11y = intent?.getBooleanExtra(EXTRA_FROM_A11Y, false) ?: false
         val processText = intent?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
         val sharedText = intent?.getStringExtra(Intent.EXTRA_TEXT)
         sourceText = (processText ?: sharedText).orEmpty()
-        isReadOnly = if (processText != null) {
-            intent?.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false) ?: false
-        } else {
-            true
+        isReadOnly = when {
+            fromA11y -> false
+            processText != null -> intent?.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false) ?: false
+            else -> true
         }
 
         val prefs = SecurePrefs(this)
@@ -120,6 +122,14 @@ class ProcessTextActivity : AppCompatActivity() {
             val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("Gemini Rewrite", text))
 
+            if (fromA11y) {
+                if (!RewriteAccessibilityService.scheduleReplace(text)) {
+                    Toast.makeText(this, "Accessibilità non attiva: copiato negli appunti", Toast.LENGTH_SHORT).show()
+                }
+                finish()
+                return@setOnClickListener
+            }
+
             if (!isReadOnly) {
                 val out = Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, text)
                 setResult(RESULT_OK, out)
@@ -133,5 +143,9 @@ class ProcessTextActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         scope.cancel()
+    }
+
+    companion object {
+        const val EXTRA_FROM_A11Y = "com.haren.swiftkeygemini.EXTRA_FROM_A11Y"
     }
 }

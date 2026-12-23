@@ -15,4 +15,5 @@
     <string name="btn_copy">Copia</string>
     <string name="copied_toast">Testo copiato negli appunti.</string>
     <string name="readonly_note">Campo di sola lettura: usa Copia.</string>
+    <string name="a11y_service_desc">Legge e sostituisce il testo nel campo attivo con Gemini Rewrite</string>
 </resources>
