@@ -29,7 +29,7 @@ class ProcessTextActivity : AppCompatActivity() {
         setContentView(R.layout.dialog_process_text)
 
         sourceText = intent?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString().orEmpty()
-        isReadOnly = intent?.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true) ?: true
+        isReadOnly = intent?.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false) ?: false
 
         val prefs = SecurePrefs(this)
         val progress = findViewById<ProgressBar>(R.id.progress)
@@ -96,16 +96,25 @@ class ProcessTextActivity : AppCompatActivity() {
         }
 
         btnCopy.setOnClickListener {
+            val text = etResult.text?.toString().orEmpty()
             val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("Gemini Rewrite", etResult.text?.toString().orEmpty()))
+            cm.setPrimaryClip(ClipData.newPlainText("Gemini Rewrite", text))
             Toast.makeText(this, getString(R.string.copied_toast), Toast.LENGTH_SHORT).show()
             finish()
         }
 
         btnReplace.setOnClickListener {
+            val text = etResult.text?.toString().orEmpty()
+            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("Gemini Rewrite", text))
+
             if (!isReadOnly) {
-                val out = Intent().putExtra(Intent.EXTRA_PROCESS_TEXT, etResult.text?.toString().orEmpty())
+                val out = Intent().apply {
+                    putExtra(Intent.EXTRA_PROCESS_TEXT, text)
+                }
                 setResult(RESULT_OK, out)
+            } else {
+                Toast.makeText(this, "Campo protetto: testo copiato negli appunti", Toast.LENGTH_SHORT).show()
             }
             finish()
         }

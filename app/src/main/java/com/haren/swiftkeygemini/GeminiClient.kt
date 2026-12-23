@@ -14,11 +14,11 @@ import java.net.URLEncoder
 object GeminiClient {
 
     enum class Mode(val instruction: String) {
-        FIX("Correggi grammatica, ortografia e punteggiatura mantenendo lingua e tono originali. Restituisci solo il testo corretto."),
-        PRO("Riscrivi in modo chiaro, autorevole e professionale mantenendo la lingua originale. Restituisci solo il testo riscritto."),
-        BETTER("Migliora fluidità, stile e chiarezza mantenendo significato e lingua originali. Restituisci solo il testo."),
-        SHORTER("Accorcia il testo mantenendo i punti essenziali e la lingua originale. Restituisci solo il testo."),
-        POLITE("Riscrivi con un tono gentile, cortese e collaborativo nella stessa lingua. Restituisci solo il testo.")
+        FIX("Correggi solo grammatica, ortografia e punteggiatura nella stessa lingua. Restituisci solo il testo corretto, senza spiegazioni né virgolette."),
+        PRO("Riscrivi il testo in modo chiaro, formale e professionale nella stessa lingua. Restituisci solo il testo riscritto, senza spiegazioni."),
+        BETTER("Riscrivi il testo rendendolo più naturale, scorrevole, chiaro ed efficace, evitando ripetizioni e frasi goffe, nella stessa lingua. Non limitarti a copiare l'originale: miglioralo davvero mantenendo il senso. Restituisci solo il testo riscritto."),
+        SHORTER("Rendi il testo più breve e diretto mantenendo i concetti chiave e la stessa lingua. Restituisci solo il testo riscritto."),
+        POLITE("Riscrivi con tono gentile, educato e collaborativo nella stessa lingua. Restituisci solo il testo riscritto.")
     }
 
     suspend fun rewrite(
@@ -34,8 +34,8 @@ object GeminiClient {
             val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$cleanModel:generateContent?key=$encodedKey"
             val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
-                connectTimeout = 10_000
-                readTimeout = 20_000
+                connectTimeout = 8_000
+                readTimeout = 15_000
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
             }
@@ -44,9 +44,13 @@ object GeminiClient {
                 put("system_instruction", JSONObject().apply {
                     put("parts", JSONArray().put(JSONObject().put("text", mode.instruction)))
                 })
-                put("contents", JSONArray().put(JSONObject().apply {
-                    put("parts", JSONArray().put(JSONObject().put("text", sourceText)))
-                }))
+                put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sourceText)))))
+                put("generationConfig", JSONObject().apply {
+                    put("temperature", if (mode == Mode.FIX) 0.1 else 0.4)
+                    put("thinkingConfig", JSONObject().apply {
+                        put("thinkingBudget", 0)
+                    })
+                })
             }
 
             OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
