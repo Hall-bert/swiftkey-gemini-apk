@@ -9,6 +9,7 @@ import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 
 object GeminiClient {
 
@@ -27,12 +28,14 @@ object GeminiClient {
         sourceText: String
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
-            val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
-            val url = URL(endpoint)
-            val conn = (url.openConnection() as HttpURLConnection).apply {
+            val cleanKey = apiKey.trim()
+            val cleanModel = model.trim().lowercase().removePrefix("models/").ifBlank { "gemini-3.1-flash-lite" }
+            val encodedKey = URLEncoder.encode(cleanKey, "UTF-8")
+            val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$cleanModel:generateContent?key=$encodedKey"
+            val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
-                connectTimeout = 15_000
-                readTimeout = 30_000
+                connectTimeout = 10_000
+                readTimeout = 20_000
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
             }
@@ -53,7 +56,7 @@ object GeminiClient {
 
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val body = BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
+            val body = stream?.let { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).use { r -> r.readText() } }.orEmpty()
             conn.disconnect()
 
             if (code !in 200..299) {
@@ -61,13 +64,26 @@ object GeminiClient {
             }
 
             val json = JSONObject(body)
-            val candidates = json.optJSONArray("candidates")
-            val content = candidates?.optJSONObject(0)?.optJSONObject("content")
-            val parts = content?.optJSONArray("parts")
-            val text = parts?.optJSONObject(0)?.optString("text")?.trim()
+            val first = json.optJSONArray("candidates")?.optJSONObject(0)
+            val finishReason = first?.optString("finishReason").orEmpty()
+            val parts = first?.optJSONObject("content")?.optJSONArray("parts")
 
-            if (text.isNullOrEmpty()) {
-                error("Risposta vuota da Gemini.")
+            val sb = StringBuilder()
+            if (parts != null) {
+                for (i in 0 until parts.length()) {
+                    val part = parts.optJSONObject(i) ?: continue
+                    val t = part.optString("text", "")
+                    if (t.isNotBlank()) {
+                        if (sb.isNotEmpty()) sb.append("\n")
+                        sb.append(t.trim())
+                    }
+                }
+            }
+
+            val text = sb.toString().trim()
+            if (text.isEmpty()) {
+                val blockReason = json.optJSONObject("promptFeedback")?.optString("blockReason").orEmpty()
+                error("Risposta vuota (finishReason=${finishReason.ifBlank { "n/a" }}, blockReason=${blockReason.ifBlank { "n/a" }})")
             }
             text
         }
