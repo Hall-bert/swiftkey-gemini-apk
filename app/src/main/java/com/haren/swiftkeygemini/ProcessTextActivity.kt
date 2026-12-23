@@ -11,10 +11,11 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import com.google.android.material.chip.ChipGroup
+import com.google.android.material.chip.Chip
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 class ProcessTextActivity : AppCompatActivity() {
@@ -31,7 +32,6 @@ class ProcessTextActivity : AppCompatActivity() {
         isReadOnly = intent?.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true) ?: true
 
         val prefs = SecurePrefs(this)
-        val chipGroup = findViewById<ChipGroup>(R.id.chipGroupActions)
         val progress = findViewById<ProgressBar>(R.id.progress)
         val etResult = findViewById<EditText>(R.id.etResult)
         val tvHint = findViewById<TextView>(R.id.tvHint)
@@ -52,14 +52,17 @@ class ProcessTextActivity : AppCompatActivity() {
                 tvHint.text = getString(R.string.key_missing)
                 return
             }
-            if (sourceText.isBlank()) return
+            val textToRewrite = etResult.text?.toString()?.takeIf { it.isNotBlank() } ?: sourceText
+            if (textToRewrite.isBlank()) return
 
             progress.visibility = View.VISIBLE
             btnReplace.isEnabled = false
             btnCopy.isEnabled = false
+            tvHint.visibility = View.VISIBLE
+            tvHint.text = "Invio a ${prefs.model}..."
 
             scope.launch {
-                val res = GeminiClient.rewrite(apiKey, prefs.model, mode, sourceText)
+                val res = GeminiClient.rewrite(apiKey, prefs.model, mode, textToRewrite)
                 progress.visibility = View.GONE
                 btnCopy.isEnabled = true
                 btnReplace.isEnabled = !isReadOnly
@@ -69,18 +72,26 @@ class ProcessTextActivity : AppCompatActivity() {
                     tvHint.visibility = View.GONE
                 }.onFailure { err ->
                     tvHint.visibility = View.VISIBLE
-                    tvHint.text = err.message ?: "Errore di rete"
+                    val name = err::class.simpleName ?: "Errore"
+                    tvHint.text = "$name: ${err.message ?: "nessun dettaglio"}"
                 }
             }
         }
 
-        chipGroup.setOnCheckedStateChangeListener { _, checkedIds ->
-            when (checkedIds.firstOrNull()) {
-                R.id.chipFix -> runMode(GeminiClient.Mode.FIX)
-                R.id.chipPro -> runMode(GeminiClient.Mode.PRO)
-                R.id.chipBetter -> runMode(GeminiClient.Mode.BETTER)
-                R.id.chipShorter -> runMode(GeminiClient.Mode.SHORTER)
-                R.id.chipPolite -> runMode(GeminiClient.Mode.POLITE)
+        val chipModes = listOf(
+            R.id.chipFix to GeminiClient.Mode.FIX,
+            R.id.chipPro to GeminiClient.Mode.PRO,
+            R.id.chipBetter to GeminiClient.Mode.BETTER,
+            R.id.chipShorter to GeminiClient.Mode.SHORTER,
+            R.id.chipPolite to GeminiClient.Mode.POLITE
+        )
+
+        chipModes.forEach { (id, mode) ->
+            findViewById<Chip>(id)?.setOnClickListener {
+                chipModes.forEach { (otherId, _) ->
+                    findViewById<Chip>(otherId)?.isChecked = (otherId == id)
+                }
+                runMode(mode)
             }
         }
 
@@ -98,5 +109,10 @@ class ProcessTextActivity : AppCompatActivity() {
             }
             finish()
         }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        scope.cancel()
     }
 }
