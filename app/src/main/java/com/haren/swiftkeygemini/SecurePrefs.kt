@@ -13,7 +13,7 @@ class SecurePrefs(context: Context) {
         context,
         "gemini_secure_prefs",
         masterKey,
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_GCM,
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
         EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
     )
 
