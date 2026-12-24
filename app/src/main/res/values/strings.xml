@@ -1,4 +1,6 @@
 <resources>
+    <string name="ime_label">Gemini Rewrite</string>
+<string name="ime_subtype_label">Gemini AI</string>
     <string name="app_name">Gemini Rewrite</string>
     <string name="settings_title">Impostazioni Gemini Flash</string>
     <string name="api_key_hint">Incolla qui la chiave API di Google AI Studio</string>
