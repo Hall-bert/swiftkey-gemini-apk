@@ -2,16 +2,21 @@ package com.haren.swiftkeygemini
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
+import android.graphics.Color
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
+import android.util.TypedValue
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.widget.Button
+import android.widget.CheckBox
+import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +28,25 @@ import kotlinx.coroutines.withContext
 
 class GeminiRewriteImeService : InputMethodService() {
 
+    private data class ModeOption(
+        val mode: GeminiClient.Mode,
+        val label: String,
+        val defaultChecked: Boolean
+    )
+
+    private val allModes = listOf(
+        ModeOption(GeminiClient.Mode.FIX, "Correggi", true),
+        ModeOption(GeminiClient.Mode.BETTER, "Scrivi meglio", true),
+        ModeOption(GeminiClient.Mode.SUMMARY, "Riassumi", true),
+        ModeOption(GeminiClient.Mode.PRO, "Professionale", true),
+        ModeOption(GeminiClient.Mode.SHORTER, "Più corto", true),
+        ModeOption(GeminiClient.Mode.POLITE, "Gentile", false),
+        ModeOption(GeminiClient.Mode.EXPAND, "Espandi", false),
+        ModeOption(GeminiClient.Mode.BULLETS, "Elenco", false),
+        ModeOption(GeminiClient.Mode.TRANSLATE_EN, "EN", false),
+        ModeOption(GeminiClient.Mode.TRANSLATE_IT, "IT", false)
+    )
+
     private val serviceJob: Job = SupervisorJob()
     private val serviceScope = CoroutineScope(Dispatchers.Main + serviceJob)
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -30,10 +54,14 @@ class GeminiRewriteImeService : InputMethodService() {
     private var progressBar: ProgressBar? = null
     private var tvStatus: TextView? = null
     private var tvPreview: TextView? = null
+    private var pickerPanel: LinearLayout? = null
+    private var checkboxList: LinearLayout? = null
+    private var chipsContainer: LinearLayout? = null
     private var btnReplace: Button? = null
     private var btnCopy: Button? = null
     private var btnRefresh: Button? = null
     private var btnSwitchBack: Button? = null
+    private var btnTogglePicker: Button? = null
 
     private var sourceText: String = ""
     private var hadSelection: Boolean = false
@@ -47,21 +75,31 @@ class GeminiRewriteImeService : InputMethodService() {
         progressBar = view.findViewById(R.id.imeProgress)
         tvStatus = view.findViewById(R.id.tvImeStatus)
         tvPreview = view.findViewById(R.id.tvImePreview)
+        pickerPanel = view.findViewById(R.id.imePickerPanel)
+        checkboxList = view.findViewById(R.id.imeCheckboxList)
+        chipsContainer = view.findViewById(R.id.imeChipsContainer)
         btnReplace = view.findViewById(R.id.btnImeReplace)
         btnCopy = view.findViewById(R.id.btnImeCopy)
         btnRefresh = view.findViewById(R.id.btnImeRefresh)
         btnSwitchBack = view.findViewById(R.id.btnImeSwitchBack)
+        btnTogglePicker = view.findViewById(R.id.btnImeTogglePicker)
 
-        bindMode(view, R.id.btnModeFix, "Correggi", GeminiClient.Mode.FIX)
-        bindMode(view, R.id.btnModePro, "Professionale", GeminiClient.Mode.PRO)
-        bindMode(view, R.id.btnModeBetter, "Scrivi meglio", GeminiClient.Mode.BETTER)
-        bindMode(view, R.id.btnModeShorter, "Più corto", GeminiClient.Mode.SHORTER)
-        bindMode(view, R.id.btnModePolite, "Gentile", GeminiClient.Mode.POLITE)
-        bindMode(view, R.id.btnModeSummary, "Riassumi", GeminiClient.Mode.SUMMARY)
-        bindMode(view, R.id.btnModeExpand, "Espandi", GeminiClient.Mode.EXPAND)
-        bindMode(view, R.id.btnModeBullets, "Elenco", GeminiClient.Mode.BULLETS)
-        bindMode(view, R.id.btnModeEn, "EN", GeminiClient.Mode.TRANSLATE_EN)
-        bindMode(view, R.id.btnModeIt, "IT", GeminiClient.Mode.TRANSLATE_IT)
+        btnTogglePicker?.setOnClickListener {
+            val isVisible = pickerPanel?.visibility == View.VISIBLE
+            pickerPanel?.visibility = if (isVisible) View.GONE else View.VISIBLE
+            btnTogglePicker?.text = if (isVisible) "Pulsanti ▾" else "Chiudi ▴"
+        }
+
+        view.findViewById<Button>(R.id.btnImeResetModes)?.setOnClickListener {
+            val defaults = allModes.filter { it.defaultChecked }.map { it.mode.name }.toSet()
+            saveSelectedModes(defaults)
+            rebuildCheckboxList()
+            rebuildChipsBar()
+            setStatus("Pulsanti ripristinati")
+        }
+
+        rebuildCheckboxList()
+        rebuildChipsBar()
 
         btnRefresh?.setOnClickListener {
             loadTextFromInput(showMessage = true)
@@ -90,9 +128,96 @@ class GeminiRewriteImeService : InputMethodService() {
         return view
     }
 
+    private fun prefs() = getSharedPreferences("gemini_ime_modes", Context.MODE_PRIVATE)
+
+    private fun getSelectedModes(): MutableSet<String> {
+        val saved = prefs().getStringSet("enabled_modes", null)
+        if (saved == null) {
+            return allModes.filter { it.defaultChecked }.map { it.mode.name }.toMutableSet()
+        }
+        return saved.toMutableSet()
+    }
+
+    private fun saveSelectedModes(modes: Set<String>) {
+        prefs().edit().putStringSet("enabled_modes", modes.toSet()).apply()
+    }
+
+    private fun rebuildCheckboxList() {
+        val container = checkboxList ?: return
+        container.removeAllViews()
+        val selected = getSelectedModes()
+
+        for (option in allModes) {
+            val cb = CheckBox(this).apply {
+                text = option.label
+                isChecked = selected.contains(option.mode.name)
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setPadding(dp(4), dp(2), dp(4), dp(2))
+                setOnCheckedChangeListener { _, checked ->
+                    val updated = getSelectedModes()
+                    if (checked) {
+                        updated.add(option.mode.name)
+                    } else {
+                        if (updated.size <= 1) {
+                            isChecked = true
+                            setStatus("Lascia almeno 1 pulsante attivo")
+                            return@setOnCheckedChangeListener
+                        }
+                        updated.remove(option.mode.name)
+                    }
+                    saveSelectedModes(updated)
+                    rebuildChipsBar()
+                }
+            }
+            container.addView(cb)
+        }
+    }
+
+    private fun rebuildChipsBar() {
+        val container = chipsContainer ?: return
+        container.removeAllViews()
+        val selected = getSelectedModes()
+        val activeOptions = allModes.filter { selected.contains(it.mode.name) }
+
+        for (option in activeOptions) {
+            val btn = Button(this).apply {
+                text = option.label
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                setBackgroundColor(Color.parseColor("#3A3A3C"))
+                minWidth = 0
+                minimumWidth = 0
+                minHeight = 0
+                minimumHeight = 0
+                setPadding(dp(9), dp(4), dp(9), dp(4))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    dp(32)
+                ).apply {
+                    marginEnd = dp(5)
+                }
+                setOnClickListener {
+                    runRewrite(option.label, option.mode)
+                }
+            }
+            container.addView(btn)
+        }
+    }
+
+    private fun dp(value: Int): Int =
+        TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            value.toFloat(),
+            resources.displayMetrics
+        ).toInt()
+
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         rewrittenText = null
+        pickerPanel?.visibility = View.GONE
+        btnTogglePicker?.text = "Pulsanti ▾"
         isSensitiveField = isPasswordOrSensitive(info)
         if (isSensitiveField) {
             sourceText = ""
@@ -105,12 +230,6 @@ class GeminiRewriteImeService : InputMethodService() {
         loadTextFromInput(showMessage = false)
     }
 
-    private fun bindMode(root: View, id: Int, label: String, mode: GeminiClient.Mode) {
-        root.findViewById<Button>(id)?.setOnClickListener {
-            runRewrite(label, mode)
-        }
-    }
-
     private fun loadTextFromInput(showMessage: Boolean) {
         if (isSensitiveField) return
         val ic = currentInputConnection ?: return
@@ -121,7 +240,7 @@ class GeminiRewriteImeService : InputMethodService() {
             sourceText = selected
             rewrittenText = null
             tvPreview?.text = sourceText
-            setStatus("Selezione letta (${sourceText.length} caratteri)")
+            setStatus("Selezione letta (${sourceText.length} car.)")
             updateActionButtons()
             return
         }
@@ -132,7 +251,7 @@ class GeminiRewriteImeService : InputMethodService() {
             sourceText = extracted
             rewrittenText = null
             tvPreview?.text = sourceText
-            setStatus("Campo letto (${sourceText.length} caratteri)")
+            setStatus("Campo letto (${sourceText.length} car.)")
             updateActionButtons()
             return
         }
@@ -147,7 +266,7 @@ class GeminiRewriteImeService : InputMethodService() {
         } else if (showMessage) {
             setStatus("Nessun testo trovato nel campo")
         } else {
-            setStatus("Scegli una modalità o scrivi prima del testo")
+            setStatus("Scegli una modalità")
         }
         updateActionButtons()
     }
@@ -169,7 +288,7 @@ class GeminiRewriteImeService : InputMethodService() {
         val prefs = SecurePrefs(this)
         val apiKey = prefs.apiKey
         if (apiKey.isBlank()) {
-            setStatus("Imposta prima la chiave API nell'app Gemini Rewrite")
+            setStatus("Imposta prima la chiave API nell'app")
             return
         }
 
@@ -197,7 +316,7 @@ class GeminiRewriteImeService : InputMethodService() {
                 } else {
                     rewrittenText = cleaned
                     tvPreview?.text = cleaned
-                    setStatus("Pronto ($label) — tocca Sostituisci")
+                    setStatus("Pronto ($label)")
                 }
             }.onFailure { err ->
                 setStatus("Errore: ${err.message ?: "richiesta fallita"}")
@@ -215,7 +334,7 @@ class GeminiRewriteImeService : InputMethodService() {
 
         val ic: InputConnection? = currentInputConnection
         if (ic == null) {
-            copyFallback(replacement, "Campo non disponibile: testo copiato")
+            copyFallback(replacement, "Campo non disponibile: copiato")
             return
         }
 
@@ -257,7 +376,7 @@ class GeminiRewriteImeService : InputMethodService() {
             updateActionButtons()
             mainHandler.postDelayed({ switchToPreviousKeyboard() }, 180)
         } else {
-            copyFallback(replacement, "Sostituzione bloccata: copiato negli appunti")
+            copyFallback(replacement, "Bloccato: copiato negli appunti")
         }
     }
 
