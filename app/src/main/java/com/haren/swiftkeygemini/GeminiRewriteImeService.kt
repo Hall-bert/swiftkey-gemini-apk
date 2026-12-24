@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.text.InputType
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
@@ -38,8 +39,8 @@ class GeminiRewriteImeService : InputMethodService() {
         ModeOption(GeminiClient.Mode.FIX, "Correggi", true),
         ModeOption(GeminiClient.Mode.BETTER, "Scrivi meglio", true),
         ModeOption(GeminiClient.Mode.SUMMARY, "Riassumi", true),
-        ModeOption(GeminiClient.Mode.PRO, "Professionale", true),
-        ModeOption(GeminiClient.Mode.SHORTER, "Più corto", true),
+        ModeOption(GeminiClient.Mode.PRO, "Professionale", false),
+        ModeOption(GeminiClient.Mode.SHORTER, "Più corto", false),
         ModeOption(GeminiClient.Mode.POLITE, "Gentile", false),
         ModeOption(GeminiClient.Mode.EXPAND, "Espandi", false),
         ModeOption(GeminiClient.Mode.BULLETS, "Elenco", false),
@@ -59,7 +60,6 @@ class GeminiRewriteImeService : InputMethodService() {
     private var chipsContainer: LinearLayout? = null
     private var btnReplace: Button? = null
     private var btnCopy: Button? = null
-    private var btnRefresh: Button? = null
     private var btnSwitchBack: Button? = null
     private var btnTogglePicker: Button? = null
 
@@ -80,7 +80,6 @@ class GeminiRewriteImeService : InputMethodService() {
         chipsContainer = view.findViewById(R.id.imeChipsContainer)
         btnReplace = view.findViewById(R.id.btnImeReplace)
         btnCopy = view.findViewById(R.id.btnImeCopy)
-        btnRefresh = view.findViewById(R.id.btnImeRefresh)
         btnSwitchBack = view.findViewById(R.id.btnImeSwitchBack)
         btnTogglePicker = view.findViewById(R.id.btnImeTogglePicker)
 
@@ -100,10 +99,6 @@ class GeminiRewriteImeService : InputMethodService() {
 
         rebuildCheckboxList()
         rebuildChipsBar()
-
-        btnRefresh?.setOnClickListener {
-            loadTextFromInput(showMessage = true)
-        }
 
         btnCopy?.setOnClickListener {
             val textToCopy = rewrittenText ?: sourceText
@@ -152,8 +147,8 @@ class GeminiRewriteImeService : InputMethodService() {
                 text = option.label
                 isChecked = selected.contains(option.mode.name)
                 setTextColor(Color.WHITE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                setPadding(dp(4), dp(2), dp(4), dp(2))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                setPadding(dp(2), dp(1), dp(2), dp(1))
                 setOnCheckedChangeListener { _, checked ->
                     val updated = getSelectedModes()
                     if (checked) {
@@ -180,29 +175,58 @@ class GeminiRewriteImeService : InputMethodService() {
         val selected = getSelectedModes()
         val activeOptions = allModes.filter { selected.contains(it.mode.name) }
 
-        for (option in activeOptions) {
-            val btn = Button(this).apply {
-                text = option.label
-                isAllCaps = false
-                setTextColor(Color.WHITE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                setBackgroundColor(Color.parseColor("#3A3A3C"))
-                minWidth = 0
-                minimumWidth = 0
-                minHeight = 0
-                minimumHeight = 0
-                setPadding(dp(9), dp(4), dp(9), dp(4))
+        val columns = 3
+        val rows = activeOptions.chunked(columns)
+        rows.forEachIndexed { rowIndex, rowItems ->
+            val rowLayout = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    dp(32)
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    marginEnd = dp(5)
-                }
-                setOnClickListener {
-                    runRewrite(option.label, option.mode)
+                    if (rowIndex > 0) topMargin = dp(4)
                 }
             }
-            container.addView(btn)
+
+            for (col in 0 until columns) {
+                if (col < rowItems.size) {
+                    val option = rowItems[col]
+                    val btn = Button(this).apply {
+                        text = option.label
+                        isAllCaps = false
+                        gravity = Gravity.CENTER
+                        maxLines = 1
+                        setTextColor(Color.WHITE)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+                        setBackgroundColor(Color.parseColor("#3A3A3C"))
+                        minWidth = 0
+                        minimumWidth = 0
+                        minHeight = 0
+                        minimumHeight = 0
+                        setPadding(dp(4), dp(2), dp(4), dp(2))
+                        layoutParams = LinearLayout.LayoutParams(
+                            0,
+                            dp(26),
+                            1f
+                        ).apply {
+                            if (col < columns - 1) marginEnd = dp(4)
+                        }
+                        setOnClickListener {
+                            runRewrite(option.label, option.mode)
+                        }
+                    }
+                    rowLayout.addView(btn)
+                } else {
+                    val spacer = View(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, dp(26), 1f).apply {
+                            if (col < columns - 1) marginEnd = dp(4)
+                        }
+                    }
+                    rowLayout.addView(spacer)
+                }
+            }
+
+            container.addView(rowLayout)
         }
     }
 
@@ -223,7 +247,7 @@ class GeminiRewriteImeService : InputMethodService() {
             sourceText = ""
             hadSelection = false
             tvPreview?.text = ""
-            setStatus("Campo sensibile/password bloccato per sicurezza")
+            setStatus("Campo sensibile/password bloccato")
             updateActionButtons()
             return
         }
@@ -262,9 +286,9 @@ class GeminiRewriteImeService : InputMethodService() {
         rewrittenText = null
         tvPreview?.text = sourceText
         if (sourceText.isNotBlank()) {
-            setStatus("Testo attorno al cursore letto")
+            setStatus("Testo letto")
         } else if (showMessage) {
-            setStatus("Nessun testo trovato nel campo")
+            setStatus("Nessun testo")
         } else {
             setStatus("Scegli una modalità")
         }
@@ -277,9 +301,7 @@ class GeminiRewriteImeService : InputMethodService() {
             setStatus("Campo sensibile bloccato")
             return
         }
-        if (sourceText.isBlank()) {
-            loadTextFromInput(showMessage = false)
-        }
+        loadTextFromInput(showMessage = false)
         if (sourceText.isBlank()) {
             setStatus("Nessun testo da riscrivere")
             return
@@ -288,7 +310,7 @@ class GeminiRewriteImeService : InputMethodService() {
         val prefs = SecurePrefs(this)
         val apiKey = prefs.apiKey
         if (apiKey.isBlank()) {
-            setStatus("Imposta prima la chiave API nell'app")
+            setStatus("Imposta la chiave API nell'app")
             return
         }
 
@@ -296,7 +318,7 @@ class GeminiRewriteImeService : InputMethodService() {
         val textToProcess = sourceText
 
         setLoading(true)
-        setStatus("$label in corso...")
+        setStatus("$label...")
 
         serviceScope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -312,14 +334,14 @@ class GeminiRewriteImeService : InputMethodService() {
             result.onSuccess { output ->
                 val cleaned = output.trim()
                 if (cleaned.isEmpty()) {
-                    setStatus("Risposta vuota da Gemini")
+                    setStatus("Risposta vuota")
                 } else {
                     rewrittenText = cleaned
                     tvPreview?.text = cleaned
                     setStatus("Pronto ($label)")
                 }
             }.onFailure { err ->
-                setStatus("Errore: ${err.message ?: "richiesta fallita"}")
+                setStatus("Errore: ${err.message ?: "fallita"}")
             }
             updateActionButtons()
         }
@@ -334,7 +356,7 @@ class GeminiRewriteImeService : InputMethodService() {
 
         val ic: InputConnection? = currentInputConnection
         if (ic == null) {
-            copyFallback(replacement, "Campo non disponibile: copiato")
+            copyFallback(replacement, "Copiato")
             return
         }
 
@@ -376,7 +398,7 @@ class GeminiRewriteImeService : InputMethodService() {
             updateActionButtons()
             mainHandler.postDelayed({ switchToPreviousKeyboard() }, 180)
         } else {
-            copyFallback(replacement, "Bloccato: copiato negli appunti")
+            copyFallback(replacement, "Copiato negli appunti")
         }
     }
 
@@ -410,7 +432,6 @@ class GeminiRewriteImeService : InputMethodService() {
     private fun setLoading(loading: Boolean) {
         isLoading = loading
         progressBar?.visibility = if (loading) View.VISIBLE else View.GONE
-        btnRefresh?.isEnabled = !loading
         btnReplace?.isEnabled = !loading && !rewrittenText.isNullOrBlank()
     }
 
