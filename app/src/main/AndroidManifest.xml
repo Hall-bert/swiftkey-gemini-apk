@@ -38,16 +38,17 @@
         </activity>
     
         <service
-            android:name=".RewriteAccessibilityService"
-            android:exported="true"
-            android:label="Gemini Rewrite"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_service_config" />
-        </service>
+    android:name=".GeminiRewriteImeService"
+    android:exported="true"
+    android:label="@string/ime_label"
+    android:permission="android.permission.BIND_INPUT_METHOD">
+    <intent-filter>
+        <action android:name="android.view.InputMethod" />
+    </intent-filter>
+    <meta-data
+        android:name="android.view.im"
+        android:resource="@xml/method" />
+</service>
+
     </application>
 </manifest>
