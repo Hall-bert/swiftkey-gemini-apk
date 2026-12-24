@@ -5,7 +5,9 @@
 
     <application
         android:allowBackup="false"
+        android:icon="@drawable/ic_gemini_launcher"
         android:label="@string/app_name"
+        android:roundIcon="@drawable/ic_gemini_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.SwiftKeyGemini">
 
@@ -34,21 +36,20 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
-
         </activity>
-    
+
         <service
-    android:name=".GeminiRewriteImeService"
-    android:exported="true"
-    android:label="@string/ime_label"
-    android:permission="android.permission.BIND_INPUT_METHOD">
-    <intent-filter>
-        <action android:name="android.view.InputMethod" />
-    </intent-filter>
-    <meta-data
-        android:name="android.view.im"
-        android:resource="@xml/method" />
-</service>
+            android:name=".GeminiRewriteImeService"
+            android:exported="true"
+            android:label="@string/ime_label"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/method" />
+        </service>
 
     </application>
 </manifest>
