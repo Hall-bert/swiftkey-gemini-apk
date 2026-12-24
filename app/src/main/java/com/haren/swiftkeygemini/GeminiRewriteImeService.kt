@@ -14,11 +14,17 @@ import android.view.inputmethod.InputConnection
 import android.widget.Button
 import android.widget.ProgressBar
 import android.widget.TextView
-import java.util.concurrent.Executors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class GeminiRewriteImeService : InputMethodService() {
 
-    private val executor = Executors.newSingleThreadExecutor()
+    private val serviceJob: Job = SupervisorJob()
+    private val serviceScope = CoroutineScope(Dispatchers.Main + serviceJob)
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var progressBar: ProgressBar? = null
@@ -46,16 +52,16 @@ class GeminiRewriteImeService : InputMethodService() {
         btnRefresh = view.findViewById(R.id.btnImeRefresh)
         btnSwitchBack = view.findViewById(R.id.btnImeSwitchBack)
 
-        bindMode(view, R.id.btnModeFix, "Correggi", "Correggi ortografia, grammatica e punteggiatura mantenendo il significato.")
-        bindMode(view, R.id.btnModePro, "Professionale", "Riscrivi in tono professionale, chiaro e formale.")
-        bindMode(view, R.id.btnModeBetter, "Scrivi meglio", "Migliora fluidità, chiarezza e stile senza cambiare il senso.")
-        bindMode(view, R.id.btnModeShorter, "Più corto", "Accorcia il testo mantenendo i punti chiave.")
-        bindMode(view, R.id.btnModePolite, "Gentile", "Riscrivi in modo cortese e collaborativo.")
-        bindMode(view, R.id.btnModeSummary, "Riassumi", "Riassumi in modo sintetico.")
-        bindMode(view, R.id.btnModeExpand, "Espandi", "Espandi con dettagli utili e naturali.")
-        bindMode(view, R.id.btnModeBullets, "Elenco", "Converti in un elenco puntato ordinato.")
-        bindMode(view, R.id.btnModeEn, "EN", "Traduci in inglese naturale.")
-        bindMode(view, R.id.btnModeIt, "IT", "Traduci in italiano naturale.")
+        bindMode(view, R.id.btnModeFix, "Correggi", GeminiClient.Mode.FIX)
+        bindMode(view, R.id.btnModePro, "Professionale", GeminiClient.Mode.PRO)
+        bindMode(view, R.id.btnModeBetter, "Scrivi meglio", GeminiClient.Mode.BETTER)
+        bindMode(view, R.id.btnModeShorter, "Più corto", GeminiClient.Mode.SHORTER)
+        bindMode(view, R.id.btnModePolite, "Gentile", GeminiClient.Mode.POLITE)
+        bindMode(view, R.id.btnModeSummary, "Riassumi", GeminiClient.Mode.SUMMARY)
+        bindMode(view, R.id.btnModeExpand, "Espandi", GeminiClient.Mode.EXPAND)
+        bindMode(view, R.id.btnModeBullets, "Elenco", GeminiClient.Mode.BULLETS)
+        bindMode(view, R.id.btnModeEn, "EN", GeminiClient.Mode.TRANSLATE_EN)
+        bindMode(view, R.id.btnModeIt, "IT", GeminiClient.Mode.TRANSLATE_IT)
 
         btnRefresh?.setOnClickListener {
             loadTextFromInput(showMessage = true)
@@ -99,9 +105,9 @@ class GeminiRewriteImeService : InputMethodService() {
         loadTextFromInput(showMessage = false)
     }
 
-    private fun bindMode(root: View, id: Int, label: String, instruction: String) {
+    private fun bindMode(root: View, id: Int, label: String, mode: GeminiClient.Mode) {
         root.findViewById<Button>(id)?.setOnClickListener {
-            runRewrite(label, instruction)
+            runRewrite(label, mode)
         }
     }
 
@@ -133,8 +139,7 @@ class GeminiRewriteImeService : InputMethodService() {
 
         val before = ic.getTextBeforeCursor(4000, 0)?.toString().orEmpty()
         val after = ic.getTextAfterCursor(4000, 0)?.toString().orEmpty()
-        val combined = before + after
-        sourceText = combined
+        sourceText = before + after
         rewrittenText = null
         tvPreview?.text = sourceText
         if (sourceText.isNotBlank()) {
@@ -147,7 +152,7 @@ class GeminiRewriteImeService : InputMethodService() {
         updateActionButtons()
     }
 
-    private fun runRewrite(label: String, instruction: String) {
+    private fun runRewrite(label: String, mode: GeminiClient.Mode) {
         if (isLoading) return
         if (isSensitiveField) {
             setStatus("Campo sensibile bloccato")
@@ -161,43 +166,43 @@ class GeminiRewriteImeService : InputMethodService() {
             return
         }
 
-        val apiKey = SecurePrefs.getApiKey(this)
-        if (apiKey.isNullOrBlank()) {
+        val prefs = SecurePrefs(this)
+        val apiKey = prefs.apiKey
+        if (apiKey.isBlank()) {
             setStatus("Imposta prima la chiave API nell'app Gemini Rewrite")
             return
         }
 
-        val model = SecurePrefs.getModel(this)
+        val model = prefs.model
         val textToProcess = sourceText
 
         setLoading(true)
         setStatus("$label in corso...")
 
-        executor.execute {
-            val result = runCatching {
+        serviceScope.launch {
+            val result = withContext(Dispatchers.IO) {
                 GeminiClient.rewrite(
                     apiKey = apiKey,
                     model = model,
-                    instruction = instruction,
-                    inputText = textToProcess
+                    mode = mode,
+                    sourceText = textToProcess
                 )
             }
-            mainHandler.post {
-                setLoading(false)
-                result.onSuccess { output ->
-                    val cleaned = output.trim()
-                    if (cleaned.isEmpty()) {
-                        setStatus("Risposta vuota da Gemini")
-                    } else {
-                        rewrittenText = cleaned
-                        tvPreview?.text = cleaned
-                        setStatus("Pronto ($label) — tocca Sostituisci")
-                    }
-                }.onFailure { err ->
-                    setStatus("Errore: ${err.message ?: "richiesta fallita"}")
+
+            setLoading(false)
+            result.onSuccess { output ->
+                val cleaned = output.trim()
+                if (cleaned.isEmpty()) {
+                    setStatus("Risposta vuota da Gemini")
+                } else {
+                    rewrittenText = cleaned
+                    tvPreview?.text = cleaned
+                    setStatus("Pronto ($label) — tocca Sostituisci")
                 }
-                updateActionButtons()
+            }.onFailure { err ->
+                setStatus("Errore: ${err.message ?: "richiesta fallita"}")
             }
+            updateActionButtons()
         }
     }
 
@@ -267,14 +272,8 @@ class GeminiRewriteImeService : InputMethodService() {
             switchToPreviousInputMethod()
         } else {
             @Suppress("DEPRECATION")
-            switchInputMethod(inputMethodManagerSafe())
+            switchInputMethod("com.android.inputmethod.latin/.LatinIME")
         }
-    }
-
-    private fun inputMethodManagerSafe(): String {
-        val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-        val prev = imm.previousInputMethodSubtype
-        return ""
     }
 
     private fun isPasswordOrSensitive(info: EditorInfo?): Boolean {
@@ -306,7 +305,8 @@ class GeminiRewriteImeService : InputMethodService() {
     }
 
     override fun onDestroy() {
-        executor.shutdownNow()
+        mainHandler.removeCallbacksAndMessages(null)
+        serviceJob.cancel()
         super.onDestroy()
     }
 }
